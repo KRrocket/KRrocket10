@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KR ROCKET - Acid Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --acid: #ccff00;
+            --dark: #0a0a0a;
+            --grey: #1a1a1a;
+            --white: #ffffff;
+            --shadow: 0 0 15px rgba(204, 255, 0, 0.4);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0; background-color: var(--dark); color: var(--white);
+            font-family: 'Roboto', sans-serif; overflow: hidden;
+        }
+
+        /* --- Welcome Screen --- */
+        #welcome-screen {
+            position: fixed; inset: 0; z-index: 1000;
+            background: radial-gradient(circle, #1a1a1a 0%, #000 100%);
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+        }
+        .logo-text {
+            font-family: 'Orbitron', sans-serif; font-size: 3rem; font-weight: 900;
+            color: var(--acid); text-shadow: var(--shadow);
+            animation: pulse 1.5s infinite;
+        }
+
+        /* --- Main Layout --- */
+        #app { display: none; height: 100vh; flex-direction: column; opacity: 0; transition: opacity 0.5s; }
+        .view { flex: 1; display: none; flex-direction: column; overflow-y: auto; padding: 15px; padding-bottom: 80px; }
+        .view.active { display: flex; }
+
+        /* --- Header / Feed --- */
+        .live-feed {
+            font-size: 10px; color: var(--acid); background: rgba(204, 255, 0, 0.1);
+            padding: 5px; text-align: center; border-bottom: 1px solid var(--acid);
+        }
+
+        /* --- Rocket Game --- */
+        .rocket-frame {
+            width: 100%; height: 250px; background: #000; border: 2px solid var(--acid);
+            border-radius: 20px; position: relative; overflow: hidden; margin-bottom: 10px;
+        }
+        .ruler-v { position: absolute; left: 0; top: 0; bottom: 0; width: 20px; background: repeating-linear-gradient(0deg, transparent, transparent 9px, var(--acid) 10px); opacity: 0.3; }
+        .ruler-h { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; background: repeating-linear-gradient(90deg, transparent, transparent 9px, var(--acid) 10px); opacity: 0.3; }
+        .rocket-content {
+            position: absolute; bottom: 30px; left: 30px; font-size: 40px; transition: transform 0.1s linear;
+        }
+        .multiplier-display {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-family: 'Orbitron', sans-serif; font-size: 3rem; color: var(--acid); z-index: 5;
+        }
+        .rocket-history { display: flex; gap: 5px; overflow-x: auto; margin-bottom: 10px; }
+        .hist-chip { background: var(--grey); padding: 4px 8px; border-radius: 5px; border: 1px solid var(--acid); font-size: 12px; }
+
+        /* --- Betting Modal --- */
+        .bet-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 100;
+            display: none; align-items: center; justify-content: center;
+        }
+        .bet-card {
+            background: var(--grey); width: 90%; border-radius: 20px; border: 2px solid var(--acid); padding: 20px;
+        }
+        .bet-btn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 15px 0; }
+        .bet-option { background: transparent; border: 1px solid var(--acid); color: var(--acid); padding: 10px; border-radius: 10px; cursor: pointer; }
+        .bet-option.active { background: var(--acid); color: var(--dark); }
+
+        /* --- Cases --- */
+        .case-ribbon-container {
+            width: 100%; height: 120px; background: #111; border: 2px solid var(--acid);
+            border-radius: 15px; position: relative; overflow: hidden; margin: 20px 0;
+        }
+        .ribbon { display: flex; position: absolute; left: 0; top: 0; height: 100%; transition: transform 3s cubic-bezier(0.1, 0.45, 0.1, 1); }
+        .case-item {
+            min-width: 100px; height: 100%; border-right: 1px solid #333;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .pointer { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--acid); z-index: 10; transform: translateX(-50%); box-shadow: 0 0 10px var(--acid); }
+
+        /* --- Upgrade --- */
+        .upgrade-wheel-container { position: relative; width: 200px; height: 200px; margin: 20px auto; }
+        #upgrade-wheel {
+            width: 100%; height: 100%; border-radius: 50%; border: 5px solid var(--acid);
+            background: conic-gradient(var(--acid) 0% 50%, var(--grey) 50% 100%);
+            transition: transform 3s cubic-bezier(0.1, 0.45, 0.1, 1);
+        }
+        .wheel-arrow { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); font-size: 24px; color: var(--acid); z-index: 10; }
+
+        /* --- UI Elements --- */
+        .btn {
+            background: var(--acid); color: var(--dark); border: none; padding: 15px;
+            border-radius: 12px; font-weight: bold; font-family: 'Orbitron', sans-serif;
+            cursor: pointer; width: 100%; font-size: 1rem; text-transform: uppercase;
+        }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .tab-bar {
+            position: fixed; bottom: 0; width: 100%; height: 70px;
+            background: var(--grey); border-top: 2px solid var(--acid);
+            display: flex; justify-content: space-around; align-items: center;
+        }
+        .tab { color: var(--white); opacity: 0.5; font-size: 12px; text-align: center; text-decoration: none; }
+        .tab.active { opacity: 1; color: var(--acid); }
+
+        .inventory { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
+        .inv-slot { background: var(--grey); border: 1px dashed var(--acid); border-radius: 10px; padding: 10px; text-align: center; }
+
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div id="welcome-screen" onclick="startApp()">
+        <div class="logo-text">KR ROCKET</div>
+    </div>
+
+    <div id="app">
+        <div class="live-feed" id="live-feed">Игрок @user1 выбил 🧸 Мишка (15 звезд)</div>
+
+        <div id="game-rocket" class="view active">
+            <div class="rocket-frame">
+                <div class="ruler-v"></div>
+                <div class="ruler-h"></div>
+                <div class="multiplier-display" id="mult">1.00x</div>
+                <div class="rocket-content" id="rocket">
+                    <span style="font-size: 30px;">🌟</span> <span id="rocket-icon">🚀</span>
+                </div>
+            </div>
+            <div class="rocket-history" id="r-history"></div>
+            
+            <button class="btn" id="rocket-main-btn" onclick="openBetModal()">Сделать ставку 🚀</button>
+            <button class="btn" id="cashout-btn" style="display:none; background: #fff;" onclick="cashOut()">ЗАБРАТЬ</button>
+            
+            <div style="margin-top:20px; text-align:center; font-size: 12px; color: var(--acid);">
+                Участников в раунде: <span id="participants">124</span>
+            </div>
+        </div>
+
+        <div id="game-cases" class="view">
+            <h2 style="color: var(--acid); font-family: Orbitron;">MAJOR CASE</h2>
+            <div class="case-ribbon-container">
+                <div class="pointer"></div>
+                <div class="ribbon" id="case-ribbon"></div>
+            </div>
+            
+            <div style="display:flex; gap:10px; margin-bottom:15px;">
+                <select id="case-count" style="flex:1; background: var(--grey); color: var(--acid); border:1px solid var(--acid); border-radius:10px; padding:10px;">
+                    <option value="1">1 Кейс</option>
+                    <option value="2">2 Кейса</option>
+                    <option value="3">3 Кейса</option>
+                    <option value="5">5 Кейсов</option>
+                </select>
+            </div>
+            <button class="btn" id="open-case-btn" onclick="openCase()">Открыть</button>
+        </div>
+
+        <div id="game-upgrade" class="view">
+            <h2 style="color: var(--acid); font-family: Orbitron; text-align:center;">UPGRADE</h2>
+            <div class="upgrade-wheel-container">
+                <div class="wheel-arrow">▼</div>
+                <div id="upgrade-wheel"></div>
+            </div>
+            <div id="upgrade-target" style="text-align:center; margin:10px;">Выберите предмет из инвентаря</div>
+            <button class="btn" id="upgrade-btn" disabled onclick="startUpgrade()">Крутить 50/50</button>
+        </div>
+
+        <div id="game-profile" class="view">
+            <div style="display:flex; align-items:center; gap:20px;">
+                <div style="width:70px; height:70px; border-radius:50%; background:var(--acid); display:flex; align-items:center; justify-content:center; font-size:30px;">👤</div>
+                <div>
+                    <div id="prof-name" style="font-weight:bold; font-size:1.2rem;">Gamer_1337</div>
+                    <div style="color:var(--acid)">Баланс: <span id="prof-balance">0</span> ⭐</div>
+                </div>
+            </div>
+            
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:20px 0;">
+                <button class="btn" onclick="modal('deposit')">Пополнить</button>
+                <button class="btn" style="background:#fff" onclick="modal('withdraw')">Вывести</button>
+            </div>
+
+            <h3 style="border-bottom: 1px solid var(--acid); color: var(--acid);">ИНВЕНТАРЬ</h3>
+            <div class="inventory" id="inventory-grid"></div>
+        </div>
+
+        <nav class="tab-bar">
+            <a href="#" class="tab active" onclick="showView('game-rocket', this)">🚀 Rocket</a>
+            <a href="#" class="tab" onclick="showView('game-cases', this)">📦 Cases</a>
+            <a href="#" class="tab" onclick="showView('game-upgrade', this)">🔄 Upgrade</a>
+            <a href="#" class="tab" onclick="showView('game-profile', this)">👤 Profile</a>
+        </nav>
+    </div>
+
+    <div class="bet-overlay" id="bet-modal">
+        <div class="bet-card">
+            <div style="display:flex; justify-content:space-between; color:var(--acid);">
+                <span>Сумма ставки</span>
+                <span>Баланс: <span id="bet-balance">0</span></span>
+            </div>
+            <input type="number" id="bet-input" value="5" min="5" style="width:100%; background:transparent; border:none; border-bottom:2px solid var(--acid); color:#fff; font-size:2rem; margin:10px 0; outline:none;">
+            
+            <div class="bet-btn-grid">
+                <button class="bet-option" onclick="setBet(5)">5</button>
+                <button class="bet-option" onclick="setBet(10)">10</button>
+                <button class="bet-option" onclick="setBet(20)">20</button>
+                <button class="bet-option" onclick="setBet(30)">30</button>
+                <button class="bet-option" onclick="setBet(50)">50</button>
+            </div>
+            <button class="btn" id="confirm-bet-btn" onclick="confirmBet()">Сделать ставку 🚀</button>
+            <button class="btn" style="background:transparent; color:#fff; margin-top:10px;" onclick="closeBetModal()">Отмена</button>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA ---
+        let state = {
+            stars: 50, // Freebet
+            inventory: [],
+            rocketHistory: [],
+            isGameRunning: false,
+            currentBet: 0,
+            hasBet: false,
+            upgradeItem: null
+        };
+
+        const REWARDS = [
+            { name: 'Мишка', price: 15, img: '🧸' },
+            { name: 'Букет', price: 50, img: '💐' },
+            { name: 'Колечко', price: 100, img: '💍' },
+            { name: 'NFT Punk', price: 250, img: '💀' },
+            { name: 'NFT Ape', price: 500, img: '🦧' },
+            { name: 'NFT Star', price: 1000, img: '💎' }
+        ];
+
+        // --- CORE ---
+        function startApp() {
+            document.getElementById('welcome-screen').style.display = 'none';
+            document.getElementById('app').style.display = 'flex';
+            setTimeout(() => document.getElementById('app').style.opacity = '1', 50);
+            loadData();
+            updateUI();
+            runRocketLogic();
+        }
+
+        function showView(id, el) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            el.classList.add('active');
+            updateUI();
+        }
+
+        // --- ROCKET LOGIC ---
+        let multiplier = 1.00;
+        let crashPoint = 0;
+        let rocketInterval;
+
+        function runRocketLogic() {
+            // New round start
+            multiplier = 1.00;
+            state.isGameRunning = false;
+            document.getElementById('rocket-main-btn').innerText = "Ожидание ставок...";
+            document.getElementById('rocket-main-btn').disabled = false;
+            document.getElementById('mult').style.color = 'var(--acid)';
+            
+            setTimeout(() => {
+                state.isGameRunning = true;
+                crashPoint = generateCrashPoint();
+                document.getElementById('rocket-main-btn').innerText = "Игра началась";
+                document.getElementById('rocket-main-btn').disabled = true;
+                
+                if(state.hasBet) {
+                    document.getElementById('rocket-main-btn').style.display = 'none';
+                    document.getElementById('cashout-btn').style.display = 'block';
+                }
+
+                rocketInterval = setInterval(() => {
+                    multiplier += 0.01 + (multiplier * 0.005);
+                    document.getElementById('mult').innerText = multiplier.toFixed(2) + 'x';
+                    
+                    // Move rocket
+                    let pos = (multiplier - 1) * 20;
+                    document.getElementById('rocket').style.transform = `translate(${pos}px, -${pos}px)`;
+
+                    if (multiplier >= crashPoint) {
+                        crash();
+                    }
+                }, 100);
+            }, 5000);
+        }
+
+        function generateCrashPoint() {
+            let r = Math.random();
+            if (r < 0.1) return 1.00; // Instant crash
+            return Math.min(700, (1 / (1 - Math.random() + 0.01)).toFixed(2));
+        }
+
+        function crash() {
+            clearInterval(rocketInterval);
+            document.getElementById('mult').innerText = multiplier.toFixed(2) + 'x';
+            document.getElementById('mult').style.color = '#ff0033';
+            if (navigator.vibrate) navigator.vibrate(200);
+
+            state.rocketHistory.unshift(multiplier.toFixed(2));
+            state.hasBet = false;
+            
+            setTimeout(() => {
+                document.getElementById('rocket').style.transform = `translate(0,0)`;
+                document.getElementById('cashout-btn').style.display = 'none';
+                document.getElementById('rocket-main-btn').style.display = 'block';
+                renderHistory();
+                runRocketLogic();
+            }, 1000);
+        }
+
+        function cashOut() {
+            if(!state.hasBet) return;
+            let win = Math.floor(state.currentBet * multiplier);
+            state.stars += win;
+            state.hasBet = false;
+            document.getElementById('cashout-btn').style.display = 'none';
+            document.getElementById('rocket-main-btn').style.display = 'block';
+            document.getElementById('rocket-main-btn').innerText = "Взято: " + multiplier.toFixed(2) + "x";
+            saveData();
+            updateUI();
+        }
+
+        // --- CASE LOGIC ---
+        function openCase() {
+            let count = parseInt(document.getElementById('case-count').value);
+            let totalCost = count * 25; // Case price
+            if(state.stars < totalCost) return alert('Недостаточно звезд!');
+
+            state.stars -= totalCost;
+            updateUI();
+            
+            const ribbon = document.getElementById('case-ribbon');
+            ribbon.style.transition = 'none';
+            ribbon.style.transform = 'translateX(0)';
+            
+            // Build ribbon
+            ribbon.innerHTML = '';
+            let itemsCount = 40;
+            for(let i=0; i<itemsCount; i++) {
+                let item = REWARDS[Math.floor(Math.random()*REWARDS.length)];
+                ribbon.innerHTML += `<div class="case-item"><span>${item.img}</span><small>${item.price}</small></div>`;
+            }
+
+            let winningIdx = 35;
+            let winItem = REWARDS[Math.floor(Math.random()*REWARDS.length)];
+            ribbon.children[winningIdx].innerHTML = `<span>${winItem.img}</span><small>${winItem.price}</small>`;
+
+            setTimeout(() => {
+                ribbon.style.transition = 'transform 3s cubic-bezier(0.1, 0.45, 0.1, 1)';
+                let offset = (winningIdx * 100) - (document.querySelector('.case-ribbon-container').offsetWidth/2) + 50;
+                ribbon.style.transform = `translateX(-${offset}px)`;
+            }, 50);
+
+            setTimeout(() => {
+                if(confirm(`Вам выпало: ${winItem.name}!\nПродать за ${winItem.price} ⭐?`)) {
+                    state.stars += winItem.price;
+                } else {
+                    state.inventory.push(winItem);
+                }
+                saveData();
+                updateUI();
+            }, 3500);
+        }
+
+        // --- UPGRADE LOGIC ---
+        function selectForUpgrade(idx) {
+            state.upgradeItem = state.inventory[idx];
+            state.inventory.splice(idx, 1);
+            document.getElementById('upgrade-target').innerText = "Апгрейд: " + state.upgradeItem.name;
+            document.getElementById('upgrade-btn').disabled = false;
+            showView('game-upgrade', document.querySelectorAll('.tab')[2]);
+        }
+
+        function startUpgrade() {
+            let wheel = document.getElementById('upgrade-wheel');
+            let randDeg = 1800 + Math.random() * 360;
+            wheel.style.transform = `rotate(${randDeg}deg)`;
+            document.getElementById('upgrade-btn').disabled = true;
+
+            setTimeout(() => {
+                let actualDeg = randDeg % 360;
+                // 0-180 is win (acid), 180-360 is lose (grey)
+                if(actualDeg <= 180) {
+                    alert("Успех! Вы получили x2 стоимость!");
+                    state.stars += (state.upgradeItem.price * 2);
+                } else {
+                    alert("Проигрыш! Предмет сгорел.");
+                }
+                state.upgradeItem = null;
+                document.getElementById('upgrade-target').innerText = "Выберите предмет";
+                wheel.style.transform = `rotate(0deg)`;
+                saveData();
+                updateUI();
+            }, 3500);
+        }
+
+        // --- UI HELPERS ---
+        function updateUI() {
+            document.getElementById('prof-balance').innerText = state.stars;
+            document.getElementById('bet-balance').innerText = state.stars;
+            
+            // Inventory
+            let invGrid = document.getElementById('inventory-grid');
+            invGrid.innerHTML = '';
+            state.inventory.forEach((item, i) => {
+                invGrid.innerHTML += `
+                    <div class="inv-slot" onclick="selectForUpgrade(${i})">
+                        ${item.img}<br><small>${item.price} ⭐</small>
+                    </div>`;
+            });
+        }
+
+        function renderHistory() {
+            let container = document.getElementById('r-history');
+            container.innerHTML = '';
+            state.rocketHistory.slice(0, 10).forEach(h => {
+                container.innerHTML += `<div class="hist-chip">${h}x</div>`;
+            });
+        }
+
+        function openBetModal() {
+            document.getElementById('bet-modal').style.display = 'flex';
+        }
+        function closeBetModal() {
+            document.getElementById('bet-modal').style.display = 'none';
+        }
+        function setBet(val) {
+            document.getElementById('bet-input').value = val;
+            document.querySelectorAll('.bet-option').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+        function confirmBet() {
+            let val = parseInt(document.getElementById('bet-input').value);
+            if(val > state.stars) return alert('Недостаточно звезд!');
+            if(val < 5) return alert('Мин. ставка 5 звезд');
+            
+            state.stars -= val;
+            state.currentBet = val;
+            state.hasBet = true;
+            closeBetModal();
+            updateUI();
+        }
+
+        function modal(type) {
+            let amount = prompt(type === 'deposit' ? "Введите сумму пополнения (Telegram Stars):" : "Введите сумму вывода:");
+            if(amount) {
+                if(type === 'deposit') state.stars += parseInt(amount);
+                else if(parseInt(amount) <= state.stars) state.stars -= parseInt(amount);
+                saveData();
+                updateUI();
+            }
+        }
+
+        function saveData() { localStorage.setItem('kr_rocket_data', JSON.stringify(state)); }
+        function loadData() {
+            let saved = localStorage.getItem('kr_rocket_data');
+            if(saved) state = JSON.parse(saved);
+        }
+
+        // Fake live feed
+        setInterval(() => {
+            const players = ["@alex", "@marta", "@crypto_king", "@ton_user", "@star_boy"];
+            const p = players[Math.floor(Math.random()*players.length)];
+            const win = (Math.random()*5).toFixed(2);
+            document.getElementById('live-feed').innerText = `Игрок ${p} забрал ${win}x в Ракетке!`;
+            document.getElementById('participants').innerText = Math.floor(Math.random()*200 + 50);
+        }, 4000);
+
+    </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KR ROCKET - Acid Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --acid: #ccff00;
+            --dark: #0a0a0a;
+            --grey: #1a1a1a;
+            --white: #ffffff;
+            --shadow: 0 0 15px rgba(204, 255, 0, 0.4);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0; background-color: var(--dark); color: var(--white);
+            font-family: 'Roboto', sans-serif; overflow: hidden;
+        }
+
+        /* --- Welcome Screen --- */
+        #welcome-screen {
+            position: fixed; inset: 0; z-index: 1000;
+            background: radial-gradient(circle, #1a1a1a 0%, #000 100%);
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+        }
+        .logo-text {
+            font-family: 'Orbitron', sans-serif; font-size: 3rem; font-weight: 900;
+            color: var(--acid); text-shadow: var(--shadow);
+            animation: pulse 1.5s infinite;
+        }
+
+        /* --- Main Layout --- */
+        #app { display: none; height: 100vh; flex-direction: column; opacity: 0; transition: opacity 0.5s; }
+        .view { flex: 1; display: none; flex-direction: column; overflow-y: auto; padding: 15px; padding-bottom: 80px; }
+        .view.active { display: flex; }
+
+        /* --- Header / Feed --- */
+        .live-feed {
+            font-size: 10px; color: var(--acid); background: rgba(204, 255, 0, 0.1);
+            padding: 5px; text-align: center; border-bottom: 1px solid var(--acid);
+        }
+
+        /* --- Rocket Game --- */
+        .rocket-frame {
+            width: 100%; height: 250px; background: #000; border: 2px solid var(--acid);
+            border-radius: 20px; position: relative; overflow: hidden; margin-bottom: 10px;
+        }
+        .ruler-v { position: absolute; left: 0; top: 0; bottom: 0; width: 20px; background: repeating-linear-gradient(0deg, transparent, transparent 9px, var(--acid) 10px); opacity: 0.3; }
+        .ruler-h { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; background: repeating-linear-gradient(90deg, transparent, transparent 9px, var(--acid) 10px); opacity: 0.3; }
+        .rocket-content {
+            position: absolute; bottom: 30px; left: 30px; font-size: 40px; transition: transform 0.1s linear;
+        }
+        .multiplier-display {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-family: 'Orbitron', sans-serif; font-size: 3rem; color: var(--acid); z-index: 5;
+        }
+        .rocket-history { display: flex; gap: 5px; overflow-x: auto; margin-bottom: 10px; }
+        .hist-chip { background: var(--grey); padding: 4px 8px; border-radius: 5px; border: 1px solid var(--acid); font-size: 12px; }
+
+        /* --- Betting Modal --- */
+        .bet-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 100;
+            display: none; align-items: center; justify-content: center;
+        }
+        .bet-card {
+            background: var(--grey); width: 90%; border-radius: 20px; border: 2px solid var(--acid); padding: 20px;
+        }
+        .bet-btn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 15px 0; }
+        .bet-option { background: transparent; border: 1px solid var(--acid); color: var(--acid); padding: 10px; border-radius: 10px; cursor: pointer; }
+        .bet-option.active { background: var(--acid); color: var(--dark); }
+
+        /* --- Cases --- */
+        .case-ribbon-container {
+            width: 100%; height: 120px; background: #111; border: 2px solid var(--acid);
+            border-radius: 15px; position: relative; overflow: hidden; margin: 20px 0;
+        }
+        .ribbon { display: flex; position: absolute; left: 0; top: 0; height: 100%; transition: transform 3s cubic-bezier(0.1, 0.45, 0.1, 1); }
+        .case-item {
+            min-width: 100px; height: 100%; border-right: 1px solid #333;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .pointer { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--acid); z-index: 10; transform: translateX(-50%); box-shadow: 0 0 10px var(--acid); }
+
+        /* --- Upgrade --- */
+        .upgrade-wheel-container { position: relative; width: 200px; height: 200px; margin: 20px auto; }
+        #upgrade-wheel {
+            width: 100%; height: 100%; border-radius: 50%; border: 5px solid var(--acid);
+            background: conic-gradient(var(--acid) 0% 50%, var(--grey) 50% 100%);
+            transition: transform 3s cubic-bezier(0.1, 0.45, 0.1, 1);
+        }
+        .wheel-arrow { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); font-size: 24px; color: var(--acid); z-index: 10; }
+
+        /* --- UI Elements --- */
+        .btn {
+            background: var(--acid); color: var(--dark); border: none; padding: 15px;
+            border-radius: 12px; font-weight: bold; font-family: 'Orbitron', sans-serif;
+            cursor: pointer; width: 100%; font-size: 1rem; text-transform: uppercase;
+        }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .tab-bar {
+            position: fixed; bottom: 0; width: 100%; height: 70px;
+            background: var(--grey); border-top: 2px solid var(--acid);
+            display: flex; justify-content: space-around; align-items: center;
+        }
+        .tab { color: var(--white); opacity: 0.5; font-size: 12px; text-align: center; text-decoration: none; }
+        .tab.active { opacity: 1; color: var(--acid); }
+
+        .inventory { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
+        .inv-slot { background: var(--grey); border: 1px dashed var(--acid); border-radius: 10px; padding: 10px; text-align: center; }
+
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div id="welcome-screen" onclick="startApp()">
+        <div class="logo-text">KR ROCKET</div>
+    </div>
+
+    <div id="app">
+        <div class="live-feed" id="live-feed">Игрок @user1 выбил 🧸 Мишка (15 звезд)</div>
+
+        <div id="game-rocket" class="view active">
+            <div class="rocket-frame">
+                <div class="ruler-v"></div>
+                <div class="ruler-h"></div>
+                <div class="multiplier-display" id="mult">1.00x</div>
+                <div class="rocket-content" id="rocket">
+                    <span style="font-size: 30px;">🌟</span> <span id="rocket-icon">🚀</span>
+                </div>
+            </div>
+            <div class="rocket-history" id="r-history"></div>
+            
+            <button class="btn" id="rocket-main-btn" onclick="openBetModal()">Сделать ставку 🚀</button>
+            <button class="btn" id="cashout-btn" style="display:none; background: #fff;" onclick="cashOut()">ЗАБРАТЬ</button>
+            
+            <div style="margin-top:20px; text-align:center; font-size: 12px; color: var(--acid);">
+                Участников в раунде: <span id="participants">124</span>
+            </div>
+        </div>
+
+        <div id="game-cases" class="view">
+            <h2 style="color: var(--acid); font-family: Orbitron;">MAJOR CASE</h2>
+            <div class="case-ribbon-container">
+                <div class="pointer"></div>
+                <div class="ribbon" id="case-ribbon"></div>
+            </div>
+            
+            <div style="display:flex; gap:10px; margin-bottom:15px;">
+                <select id="case-count" style="flex:1; background: var(--grey); color: var(--acid); border:1px solid var(--acid); border-radius:10px; padding:10px;">
+                    <option value="1">1 Кейс</option>
+                    <option value="2">2 Кейса</option>
+                    <option value="3">3 Кейса</option>
+                    <option value="5">5 Кейсов</option>
+                </select>
+            </div>
+            <button class="btn" id="open-case-btn" onclick="openCase()">Открыть</button>
+        </div>
+
+        <div id="game-upgrade" class="view">
+            <h2 style="color: var(--acid); font-family: Orbitron; text-align:center;">UPGRADE</h2>
+            <div class="upgrade-wheel-container">
+                <div class="wheel-arrow">▼</div>
+                <div id="upgrade-wheel"></div>
+            </div>
+            <div id="upgrade-target" style="text-align:center; margin:10px;">Выберите предмет из инвентаря</div>
+            <button class="btn" id="upgrade-btn" disabled onclick="startUpgrade()">Крутить 50/50</button>
+        </div>
+
+        <div id="game-profile" class="view">
+            <div style="display:flex; align-items:center; gap:20px;">
+                <div style="width:70px; height:70px; border-radius:50%; background:var(--acid); display:flex; align-items:center; justify-content:center; font-size:30px;">👤</div>
+                <div>
+                    <div id="prof-name" style="font-weight:bold; font-size:1.2rem;">Gamer_1337</div>
+                    <div style="color:var(--acid)">Баланс: <span id="prof-balance">0</span> ⭐</div>
+                </div>
+            </div>
+            
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:20px 0;">
+                <button class="btn" onclick="modal('deposit')">Пополнить</button>
+                <button class="btn" style="background:#fff" onclick="modal('withdraw')">Вывести</button>
+            </div>
+
+            <h3 style="border-bottom: 1px solid var(--acid); color: var(--acid);">ИНВЕНТАРЬ</h3>
+            <div class="inventory" id="inventory-grid"></div>
+        </div>
+
+        <nav class="tab-bar">
+            <a href="#" class="tab active" onclick="showView('game-rocket', this)">🚀 Rocket</a>
+            <a href="#" class="tab" onclick="showView('game-cases', this)">📦 Cases</a>
+            <a href="#" class="tab" onclick="showView('game-upgrade', this)">🔄 Upgrade</a>
+            <a href="#" class="tab" onclick="showView('game-profile', this)">👤 Profile</a>
+        </nav>
+    </div>
+
+    <div class="bet-overlay" id="bet-modal">
+        <div class="bet-card">
+            <div style="display:flex; justify-content:space-between; color:var(--acid);">
+                <span>Сумма ставки</span>
+                <span>Баланс: <span id="bet-balance">0</span></span>
+            </div>
+            <input type="number" id="bet-input" value="5" min="5" style="width:100%; background:transparent; border:none; border-bottom:2px solid var(--acid); color:#fff; font-size:2rem; margin:10px 0; outline:none;">
+            
+            <div class="bet-btn-grid">
+                <button class="bet-option" onclick="setBet(5)">5</button>
+                <button class="bet-option" onclick="setBet(10)">10</button>
+                <button class="bet-option" onclick="setBet(20)">20</button>
+                <button class="bet-option" onclick="setBet(30)">30</button>
+                <button class="bet-option" onclick="setBet(50)">50</button>
+            </div>
+            <button class="btn" id="confirm-bet-btn" onclick="confirmBet()">Сделать ставку 🚀</button>
+            <button class="btn" style="background:transparent; color:#fff; margin-top:10px;" onclick="closeBetModal()">Отмена</button>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA ---
+        let state = {
+            stars: 50, // Freebet
+            inventory: [],
+            rocketHistory: [],
+            isGameRunning: false,
+            currentBet: 0,
+            hasBet: false,
+            upgradeItem: null
+        };
+
+        const REWARDS = [
+            { name: 'Мишка', price: 15, img: '🧸' },
+            { name: 'Букет', price: 50, img: '💐' },
+            { name: 'Колечко', price: 100, img: '💍' },
+            { name: 'NFT Punk', price: 250, img: '💀' },
+            { name: 'NFT Ape', price: 500, img: '🦧' },
+            { name: 'NFT Star', price: 1000, img: '💎' }
+        ];
+
+        // --- CORE ---
+        function startApp() {
+            document.getElementById('welcome-screen').style.display = 'none';
+            document.getElementById('app').style.display = 'flex';
+            setTimeout(() => document.getElementById('app').style.opacity = '1', 50);
+            loadData();
+            updateUI();
+            runRocketLogic();
+        }
+
+        function showView(id, el) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            el.classList.add('active');
+            updateUI();
+        }
+
+        // --- ROCKET LOGIC ---
+        let multiplier = 1.00;
+        let crashPoint = 0;
+        let rocketInterval;
+
+        function runRocketLogic() {
+            // New round start
+            multiplier = 1.00;
+            state.isGameRunning = false;
+            document.getElementById('rocket-main-btn').innerText = "Ожидание ставок...";
+            document.getElementById('rocket-main-btn').disabled = false;
+            document.getElementById('mult').style.color = 'var(--acid)';
+            
+            setTimeout(() => {
+                state.isGameRunning = true;
+                crashPoint = generateCrashPoint();
+                document.getElementById('rocket-main-btn').innerText = "Игра началась";
+                document.getElementById('rocket-main-btn').disabled = true;
+                
+                if(state.hasBet) {
+                    document.getElementById('rocket-main-btn').style.display = 'none';
+                    document.getElementById('cashout-btn').style.display = 'block';
+                }
+
+                rocketInterval = setInterval(() => {
+                    multiplier += 0.01 + (multiplier * 0.005);
+                    document.getElementById('mult').innerText = multiplier.toFixed(2) + 'x';
+                    
+                    // Move rocket
+                    let pos = (multiplier - 1) * 20;
+                    document.getElementById('rocket').style.transform = `translate(${pos}px, -${pos}px)`;
+
+                    if (multiplier >= crashPoint) {
+                        crash();
+                    }
+                }, 100);
+            }, 5000);
+        }
+
+        function generateCrashPoint() {
+            let r = Math.random();
+            if (r < 0.1) return 1.00; // Instant crash
+            return Math.min(700, (1 / (1 - Math.random() + 0.01)).toFixed(2));
+        }
+
+        function crash() {
+            clearInterval(rocketInterval);
+            document.getElementById('mult').innerText = multiplier.toFixed(2) + 'x';
+            document.getElementById('mult').style.color = '#ff0033';
+            if (navigator.vibrate) navigator.vibrate(200);
+
+            state.rocketHistory.unshift(multiplier.toFixed(2));
+            state.hasBet = false;
+            
+            setTimeout(() => {
+                document.getElementById('rocket').style.transform = `translate(0,0)`;
+                document.getElementById('cashout-btn').style.display = 'none';
+                document.getElementById('rocket-main-btn').style.display = 'block';
+                renderHistory();
+                runRocketLogic();
+            }, 1000);
+        }
+
+        function cashOut() {
+            if(!state.hasBet) return;
+            let win = Math.floor(state.currentBet * multiplier);
+            state.stars += win;
+            state.hasBet = false;
+            document.getElementById('cashout-btn').style.display = 'none';
+            document.getElementById('rocket-main-btn').style.display = 'block';
+            document.getElementById('rocket-main-btn').innerText = "Взято: " + multiplier.toFixed(2) + "x";
+            saveData();
+            updateUI();
+        }
+
+        // --- CASE LOGIC ---
+        function openCase() {
+            let count = parseInt(document.getElementById('case-count').value);
+            let totalCost = count * 25; // Case price
+            if(state.stars < totalCost) return alert('Недостаточно звезд!');
+
+            state.stars -= totalCost;
+            updateUI();
+            
+            const ribbon = document.getElementById('case-ribbon');
+            ribbon.style.transition = 'none';
+            ribbon.style.transform = 'translateX(0)';
+            
+            // Build ribbon
+            ribbon.innerHTML = '';
+            let itemsCount = 40;
+            for(let i=0; i<itemsCount; i++) {
+                let item = REWARDS[Math.floor(Math.random()*REWARDS.length)];
+                ribbon.innerHTML += `<div class="case-item"><span>${item.img}</span><small>${item.price}</small></div>`;
+            }
+
+            let winningIdx = 35;
+            let winItem = REWARDS[Math.floor(Math.random()*REWARDS.length)];
+            ribbon.children[winningIdx].innerHTML = `<span>${winItem.img}</span><small>${winItem.price}</small>`;
+
+            setTimeout(() => {
+                ribbon.style.transition = 'transform 3s cubic-bezier(0.1, 0.45, 0.1, 1)';
+                let offset = (winningIdx * 100) - (document.querySelector('.case-ribbon-container').offsetWidth/2) + 50;
+                ribbon.style.transform = `translateX(-${offset}px)`;
+            }, 50);
+
+            setTimeout(() => {
+                if(confirm(`Вам выпало: ${winItem.name}!\nПродать за ${winItem.price} ⭐?`)) {
+                    state.stars += winItem.price;
+                } else {
+                    state.inventory.push(winItem);
+                }
+                saveData();
+                updateUI();
+            }, 3500);
+        }
+
+        // --- UPGRADE LOGIC ---
+        function selectForUpgrade(idx) {
+            state.upgradeItem = state.inventory[idx];
+            state.inventory.splice(idx, 1);
+            document.getElementById('upgrade-target').innerText = "Апгрейд: " + state.upgradeItem.name;
+            document.getElementById('upgrade-btn').disabled = false;
+            showView('game-upgrade', document.querySelectorAll('.tab')[2]);
+        }
+
+        function startUpgrade() {
+            let wheel = document.getElementById('upgrade-wheel');
+            let randDeg = 1800 + Math.random() * 360;
+            wheel.style.transform = `rotate(${randDeg}deg)`;
+            document.getElementById('upgrade-btn').disabled = true;
+
+            setTimeout(() => {
+                let actualDeg = randDeg % 360;
+                // 0-180 is win (acid), 180-360 is lose (grey)
+                if(actualDeg <= 180) {
+                    alert("Успех! Вы получили x2 стоимость!");
+                    state.stars += (state.upgradeItem.price * 2);
+                } else {
+                    alert("Проигрыш! Предмет сгорел.");
+                }
+                state.upgradeItem = null;
+                document.getElementById('upgrade-target').innerText = "Выберите предмет";
+                wheel.style.transform = `rotate(0deg)`;
+                saveData();
+                updateUI();
+            }, 3500);
+        }
+
+        // --- UI HELPERS ---
+        function updateUI() {
+            document.getElementById('prof-balance').innerText = state.stars;
+            document.getElementById('bet-balance').innerText = state.stars;
+            
+            // Inventory
+            let invGrid = document.getElementById('inventory-grid');
+            invGrid.innerHTML = '';
+            state.inventory.forEach((item, i) => {
+                invGrid.innerHTML += `
+                    <div class="inv-slot" onclick="selectForUpgrade(${i})">
+                        ${item.img}<br><small>${item.price} ⭐</small>
+                    </div>`;
+            });
+        }
+
+        function renderHistory() {
+            let container = document.getElementById('r-history');
+            container.innerHTML = '';
+            state.rocketHistory.slice(0, 10).forEach(h => {
+                container.innerHTML += `<div class="hist-chip">${h}x</div>`;
+            });
+        }
+
+        function openBetModal() {
+            document.getElementById('bet-modal').style.display = 'flex';
+        }
+        function closeBetModal() {
+            document.getElementById('bet-modal').style.display = 'none';
+        }
+        function setBet(val) {
+            document.getElementById('bet-input').value = val;
+            document.querySelectorAll('.bet-option').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+        function confirmBet() {
+            let val = parseInt(document.getElementById('bet-input').value);
+            if(val > state.stars) return alert('Недостаточно звезд!');
+            if(val < 5) return alert('Мин. ставка 5 звезд');
+            
+            state.stars -= val;
+            state.currentBet = val;
+            state.hasBet = true;
+            closeBetModal();
+            updateUI();
+        }
+
+        function modal(type) {
+            let amount = prompt(type === 'deposit' ? "Введите сумму пополнения (Telegram Stars):" : "Введите сумму вывода:");
+            if(amount) {
+                if(type === 'deposit') state.stars += parseInt(amount);
+                else if(parseInt(amount) <= state.stars) state.stars -= parseInt(amount);
+                saveData();
+                updateUI();
+            }
+        }
+
+        function saveData() { localStorage.setItem('kr_rocket_data', JSON.stringify(state)); }
+        function loadData() {
+            let saved = localStorage.getItem('kr_rocket_data');
+            if(saved) state = JSON.parse(saved);
+        }
+
+        // Fake live feed
+        setInterval(() => {
+            const players = ["@alex", "@marta", "@crypto_king", "@ton_user", "@star_boy"];
+            const p = players[Math.floor(Math.random()*players.length)];
+            const win = (Math.random()*5).toFixed(2);
+            document.getElementById('live-feed').innerText = `Игрок ${p} забрал ${win}x в Ракетке!`;
+            document.getElementById('participants').innerText = Math.floor(Math.random()*200 + 50);
+        }, 4000);
+
+    </script>
+</body>
+</html>
